@@ -2168,6 +2168,16 @@ function quoteCurrent(){
   return !!q.url && q.status!=="expired" && Math.abs((+q.pay_amount||0) - payAmount()) < 0.005;
 }
 
+// On every customer quote. The PDF quote template carries the same list: change both together.
+const PAYMENT_TERMS = "To confirm your order, we kindly request a 50% advance payment. The remaining 50% is payable at the time of installation.";
+const QUOTE_TERMS = [
+  "All curtains are made to order to the client's dimensions, fabric and style. Any changes after production will be done at extra charges.",
+  "As every curtain is custom made as per dimensions at client's location, we do not issue refunds. In case of manufacturing or installation issues from our side, our team will rectify them at no extra cost, provided they are reported within 7 days of installation. If an issue cannot be rectified, we will replace the curtain.",
+  "Slight differences in colour or texture between fabric samples and the finished curtains may occur and are not treated as defects.",
+  "A few centimeters variation may occur due to uneven ceilings or nature of fabric.",
+  "The installation date is confirmed after the advance payment is received and is subject to fabric availability.",
+  "Please keep the site ready and accessible on the installation day. An additional visit charge may apply if installation cannot be completed."
+];
 // Customer-facing text — always English, whatever language the salesperson's screen is in.
 function quoteText(q, forEmail){
   const B = s => forEmail ? s : "*"+s+"*";
@@ -2197,6 +2207,10 @@ function quoteText(q, forEmail){
     if(q.expires_at) L.push("(link valid until " + new Date(q.expires_at).toLocaleString("en-AE",
       {day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Dubai"}) + ")");
   }
+  L.push("");
+  if(!(q.status==="paid" && n(q.paid_amount) >= n(q.total) - 0.005)){ L.push(PAYMENT_TERMS); L.push(""); }
+  L.push(B("Terms and Conditions"));
+  QUOTE_TERMS.forEach(x=>L.push("• "+x));
   L.push("");
   L.push("Your consultant: "+state.salesperson);
   return L.join(forEmail ? "\r\n" : "\n");
