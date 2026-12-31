@@ -314,8 +314,10 @@ const SB_URL = "https://tdnxoezdbwlpmxgvtgdw.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkbnhvZXpkYndscG14Z3Z0Z2R3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzNzc1MjIsImV4cCI6MjEwMDk1MzUyMn0.8tIy33fg44Wy6-HUAnmSGQyvcLxwzu5H_o3IXte_WXs";
 const DEFAULT_ROLL_CM = 280;         // used when no fabric code is chosen yet
 // Fabric ordering method (user, 19 Nov 2026) — identical to SQL fabric_plan(), which recomputes it on submit.
-// Gathering: wave/ripplefold 2.3 · american/pinch pleat/eyelet/ring 2.1 · roman (flat) 1.0
-const FULLNESS = {wave:2.3, american:2.1, eyelet:2.1, ring:2.1, roman:1.0};
+// Gathering: american/ring 2.2 · eyelet/wave/ripplefold 2.3 · roman (flat) 1.0 (user, 31 Dec 2026)
+// Side returns: + 40 cm of fabric each, 80 cm for two; BLACKOUT only, never the sheer; not on roman.
+const FULLNESS = {wave:2.3, american:2.2, eyelet:2.3, ring:2.2, roman:1.0};
+const SIDE_RETURN_CM = 40;
 const LEAD_MARGIN_CM = 14;           // straight cut with lead band: height ≤ roll − 14 (top tape; equal fits, user 20 Nov 2026)
 const HEM_MARGIN_CM  = 30;           // straight cut, hemmed: height ≤ roll − 30 (16 hem + 14 tape)
 const PANEL_ALLOW_CM = 30;           // inverted cut: each panel = adjusted height + 30
@@ -1032,12 +1034,13 @@ function rollWidthOf(code){ if(!code) return null;
 //  otherwise INVERTED (vertical panels, lead band impossible → hemmed)
 //    → panels = ceil(width × gathering ÷ roll), each panel H + 30 cm
 //  total rounded UP to whole metres. Roll width comes from the fabrics table (280 cm if none chosen).
-function fabricPlan(style, layer, widthCm, heightCm, poolingCm, rollCm, fullnessOverride, finish){
+function fabricPlan(style, layer, widthCm, heightCm, poolingCm, rollCm, fullnessOverride, finish, sideReturns){
   if(!(widthCm>0) || !(heightCm>0)) return null;
-  const mult = (+fullnessOverride > 0) ? +fullnessOverride : (FULLNESS[style] ?? 2.1);
+  const mult = (+fullnessOverride > 0) ? +fullnessOverride : (FULLNESS[style] ?? 2.2);
   const roll = rollCm || DEFAULT_ROLL_CM;
   const h = Math.max(heightCm + (poolingCm||0), 30);
-  const g = widthCm * mult;
+  const sides = (style==="roman" || layer==="sheer") ? 0 : Math.min(2, Math.max(0, Math.round(+sideReturns || 0)));
+  const g = widthCm * mult + sides * SIDE_RETURN_CM;
   const lead = layer==="sheer" && style!=="roman" && finish!=="hem";
   let m, method, panels = null, panelLen = null, edge = false;
   // fabricCalculation skill: a height EXACTLY on the limit fits, flagged "no spare" (user, 20 Nov 2026)
@@ -1060,7 +1063,7 @@ function windowFabrics(w){
   for(const lay of need){
     const code = lay==="sheer" ? w.fabric_sheer : w.fabric_blackout;
     const roll = rollWidthOf(code);
-    const plan = fabricPlan(w.style, lay, +w.width_cm, +w.height_cm, +w.pooling_cm||0, roll, w.fullness_override, w.bottom_finish);
+    const plan = fabricPlan(w.style, lay, +w.width_cm, +w.height_cm, +w.pooling_cm||0, roll, w.fullness_override, w.bottom_finish, (w.addons||{}).returns);
     out.push({layer:lay, code:code||null, roll:roll, meters: plan ? plan.meters : 0,
       method: plan && plan.method, panels: plan && plan.panels, panelLen: plan && plan.panelLen, finish: plan && plan.finish,
       edge: !!(plan && plan.edge)});
